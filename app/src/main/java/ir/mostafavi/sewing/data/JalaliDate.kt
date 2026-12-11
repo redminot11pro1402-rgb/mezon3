@@ -44,7 +44,7 @@ object JalaliDate {
 
     /** Persian-calendar month for a delivery timestamp, formatted yyyy/MM. */
     fun monthOf(epochMillis: Long): String {
-        val calendar = android.icu.util.PersianCalendar().apply { timeInMillis = epochMillis }
+        val calendar = Calendar.getInstance(ULocale("fa_IR@calendar=persian")).apply { timeInMillis = epochMillis }
         val year = calendar.get(android.icu.util.Calendar.YEAR)
         val month = calendar.get(android.icu.util.Calendar.MONTH) + 1
         return String.format(Locale.ROOT, "%04d/%02d", year, month)
@@ -52,7 +52,7 @@ object JalaliDate {
 
     /** Persian-calendar day for an event timestamp, formatted yyyy/MM/dd. */
     fun dateOf(epochMillis: Long): String {
-        val calendar = android.icu.util.PersianCalendar().apply { timeInMillis = epochMillis }
+        val calendar = Calendar.getInstance(ULocale("fa_IR@calendar=persian")).apply { timeInMillis = epochMillis }
         val year = calendar.get(android.icu.util.Calendar.YEAR)
         val month = calendar.get(android.icu.util.Calendar.MONTH) + 1
         val day = calendar.get(android.icu.util.Calendar.DAY_OF_MONTH)
