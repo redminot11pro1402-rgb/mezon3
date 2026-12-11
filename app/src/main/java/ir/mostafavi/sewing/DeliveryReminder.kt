@@ -8,7 +8,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
-import android.icu.util.PersianCalendar
+import android.icu.util.Calendar
+import android.icu.util.ULocale
 import androidx.core.app.NotificationCompat
 import ir.mostafavi.sewing.data.AppDatabase
 import ir.mostafavi.sewing.data.Garment
@@ -117,15 +118,15 @@ object DeliveryReminderScheduler {
 
     private fun jalaliDateAt(value: String, hour: Int): Long {
         val parts = value.split('/').map { it.toInt() }
-        return PersianCalendar().apply {
+        return Calendar.getInstance(ULocale("fa_IR@calendar=persian")).apply {
             clear()
-            set(PersianCalendar.YEAR, parts[0])
-            set(PersianCalendar.MONTH, parts[1] - 1)
-            set(PersianCalendar.DAY_OF_MONTH, parts[2])
-            set(PersianCalendar.HOUR_OF_DAY, hour)
-            set(PersianCalendar.MINUTE, 0)
-            set(PersianCalendar.SECOND, 0)
-            set(PersianCalendar.MILLISECOND, 0)
+            set(Calendar.YEAR, parts[0])
+            set(Calendar.MONTH, parts[1] - 1)
+            set(Calendar.DAY_OF_MONTH, parts[2])
+            set(Calendar.HOUR_OF_DAY, hour)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
         }.timeInMillis
     }
 
