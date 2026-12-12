@@ -2567,8 +2567,13 @@ private fun ReportsScreen(
         .groupBy { it.second.substring(0, 4) }
         .mapValues { (_, rows) -> rows.sumOf { it.first.amountToman } }
         .toList().sortedByDescending { it.first }
-    val integrityIssues = remember(customers, orders, garments, payments, expenses) {
-        DataIntegrityAudit.inspect(customers, orders, garments, payments, expenses)
+    val integrityIssues = remember(customers, orders, garments, payments, expenses, repairs, repairPayments, repairExpenses, customerMeasurements, orderMeasurementSnapshots, garmentCorrections, orderChangeHistory, paymentHistory, repairPaymentHistory, stageHistory) {
+        DataIntegrityAudit.inspect(
+            customers, orders, garments, payments, expenses,
+            repairs, repairPayments, repairExpenses, customerMeasurements,
+            orderMeasurementSnapshots, garmentCorrections, orderChangeHistory,
+            paymentHistory, repairPaymentHistory, stageHistory
+        )
     }
 
     val exportLauncher = rememberLauncherForActivityResult(
