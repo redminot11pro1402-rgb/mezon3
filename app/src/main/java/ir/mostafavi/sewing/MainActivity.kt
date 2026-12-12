@@ -348,6 +348,11 @@ class MainActivity : ComponentActivity() {
                             repairPayments = repairPayments,
                             repairExpenses = repairExpenses,
                             customerMeasurements = customerMeasurements,
+                            orderMeasurementSnapshots = orderMeasurementSnapshots,
+                            garmentCorrections = garmentCorrections,
+                            orderChangeHistory = orderChangeHistory,
+                            paymentHistory = paymentHistory,
+                            repairPaymentHistory = repairPaymentHistory,
                             modifier = Modifier.padding(padding)
                         )
                         5 -> OcrScreen(
@@ -2509,6 +2514,11 @@ private fun ReportsScreen(
     repairPayments: List<RepairPayment>,
     repairExpenses: List<RepairExpense>,
     customerMeasurements: List<CustomerMeasurement>,
+    orderMeasurementSnapshots: List<OrderMeasurementSnapshot>,
+    garmentCorrections: List<GarmentCorrection>,
+    orderChangeHistory: List<OrderChangeHistory>,
+    paymentHistory: List<PaymentHistory>,
+    repairPaymentHistory: List<RepairPaymentHistory>,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
