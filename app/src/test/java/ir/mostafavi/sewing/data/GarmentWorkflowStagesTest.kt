@@ -5,9 +5,19 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GarmentWorkflowStagesTest {
-    @Test fun exposesTheFourAtelierMilestonesInOrder() {
+    @Test fun exposesAllNineAtelierMilestonesInOrder() {
         assertEquals(
-            listOf("اندازه‌گیری و تحویل پارچه", "پرو اول", "پرو دوم", "تحویل لباس"),
+            listOf(
+                "اندازه گیری",
+                "دریافت پارچه",
+                "الگو سازی",
+                "برش پارچه",
+                "پرو اول",
+                "پرو دوم",
+                "پرو سوم",
+                "آماده تحویل",
+                "تحویل شد"
+            ),
             GarmentWorkflowStages.ordered
         )
     }
@@ -15,5 +25,6 @@ class GarmentWorkflowStagesTest {
     @Test fun finalStageRecognizesNewAndLegacyLabels() {
         assertTrue(GarmentWorkflowStages.isDelivered(GarmentWorkflowStages.DELIVERED))
         assertTrue(GarmentWorkflowStages.isDelivered("تحویل‌شده"))
+        assertTrue(GarmentWorkflowStages.isDelivered("تحویل لباس"))
     }
 }
