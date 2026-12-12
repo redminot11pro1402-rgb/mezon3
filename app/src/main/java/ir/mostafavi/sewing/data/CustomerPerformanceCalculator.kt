@@ -34,7 +34,9 @@ object CustomerPerformanceCalculator {
                 orderCount = customerOrders.size,
                 garmentCount = customerGarments.size,
                 deliveredGarmentCount = customerGarments.count { GarmentWorkflowStages.isDelivered(it.stage) },
-                readyGarmentCount = customerGarments.count { it.stage == GarmentWorkflowStages.SECOND_FITTING },
+                readyGarmentCount = customerGarments.count {
+                    it.stage == GarmentWorkflowStages.READY_FOR_DELIVERY
+                },
                 totalWageToman = customerOrders.sumOf { it.wageToman },
                 totalPaidToman = customerPayments.sumOf { it.amountToman }
             )
