@@ -662,50 +662,51 @@ private fun CustomerScreen(
     var editMeasurementUnit by remember { mutableStateOf("") }
     var editMeasurementNote by remember { mutableStateOf("") }
     val context = LocalContext.current
+    // Pick a phone-number row rather than a contact lookup URI. The picker grants
+    // temporary read access to the returned row, so READ_CONTACTS is not required.
     val contactPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
     ) { result ->
         val uri = result.data?.data
         if (result.resultCode == android.app.Activity.RESULT_OK && uri != null) {
-            runCatching {
+            try {
                 var pickedName = ""
                 var pickedPhone = ""
                 context.contentResolver.query(
                     uri,
-                    arrayOf(ContactsContract.Contacts._ID, ContactsContract.Contacts.DISPLAY_NAME),
+                    arrayOf(
+                        ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                        ContactsContract.CommonDataKinds.Phone.NUMBER
+                    ),
                     null, null, null
-                )?.use { contactCursor ->
-                    if (contactCursor.moveToFirst()) {
-                        val contactId = contactCursor.getString(0)
-                        pickedName = contactCursor.getString(1).orEmpty().trim()
-                        context.contentResolver.query(
-                            ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-                            arrayOf(ContactsContract.CommonDataKinds.Phone.NUMBER),
-                            "${ContactsContract.CommonDataKinds.Phone.CONTACT_ID} = ?",
-                            arrayOf(contactId),
-                            "${ContactsContract.CommonDataKinds.Phone.IS_SUPER_PRIMARY} DESC, ${ContactsContract.CommonDataKinds.Phone.IS_PRIMARY} DESC"
-                        )?.use { phoneCursor ->
-                            if (phoneCursor.moveToFirst()) pickedPhone = phoneCursor.getString(0).orEmpty().trim()
-                        }
+                )?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        pickedName = cursor.getString(0).orEmpty().trim()
+                        pickedPhone = cursor.getString(1).orEmpty().trim()
                     }
                 }
                 if (pickedName.isNotBlank()) {
                     val normalized = pickedPhone.filter(Char::isDigit).takeLast(10)
                     val duplicate = customers.firstOrNull {
-                        normalized.isNotBlank() && it.phone.filter(Char::isDigit).takeLast(10) == normalized
+                        normalized.isNotBlank() &&
+                            it.phone.filter(Char::isDigit).takeLast(10) == normalized
                     }
                     if (duplicate != null) {
                         editing = duplicate
-                        editName = pickedName.ifBlank { duplicate.fullName }
+                        editName = pickedName
                         editPhone = pickedPhone
                         contactMessage = "این شماره قبلاً ثبت شده است؛ اطلاعات مشتری برای به‌روزرسانی باز شد."
                     } else {
                         name = pickedName
                         phone = pickedPhone
-                        contactMessage = if (pickedPhone.isBlank()) "مخاطب انتخاب شد؛ برای او شماره تلفنی ثبت نشده است." else "مخاطب انتخاب شد؛ برای افزودن به مشتریان، ذخیره را بزنید."
+                        contactMessage = "نام و شماره مخاطب به فرم منتقل شد؛ برای افزودن به مشتریان، ذخیره را بزنید."
                     }
-                } else contactMessage = "اطلاعات مخاطب خوانده نشد."
-            }.onFailure { contactMessage = "خواندن اطلاعات مخاطب انجام نشد." }
+                } else {
+                    contactMessage = "نام مخاطب از گوشی خوانده نشد؛ دوباره انتخاب کنید."
+                }
+            } catch (e: Exception) {
+                contactMessage = "خواندن مخاطب انجام نشد: ${e.localizedMessage ?: "خطای دسترسی به مخاطبین"}"
+            }
         }
     }
     fun dialCustomer(number: String) {
@@ -736,7 +737,7 @@ private fun CustomerScreen(
         OutlinedTextField(name, { name = it }, label = { Text("نام و نام خانوادگی") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(phone, { phone = it }, label = { Text("شماره تماس") }, modifier = Modifier.fillMaxWidth())
         OutlinedButton(
-            onClick = { contactPicker.launch(Intent(Intent.ACTION_PICK, ContactsContract.Contacts.CONTENT_URI)) },
+            onClick = { contactPicker.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)) },
             modifier = Modifier.fillMaxWidth()
         ) { Text("انتخاب / همگام‌سازی از مخاطبین گوشی") }
         if (contactMessage.isNotBlank()) Text(contactMessage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
