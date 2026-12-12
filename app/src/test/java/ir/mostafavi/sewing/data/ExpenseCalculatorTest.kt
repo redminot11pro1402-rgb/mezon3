@@ -51,4 +51,36 @@ class ExpenseCalculatorTest {
         assertEquals(5_000L, rows.getValue("1405/02").netCash)
     }
 
+
+    @Test fun netCashIncludesRepairReceiptsAndDirectRepairExpenses() {
+        val sewingPayments = listOf(Payment(id = 1, orderId = 1, amountToman = 15_000, paymentDateJalali = "1405/01/01"))
+        val workshopExpenses = listOf(Expense(id = 1, title = "اجاره", amountToman = 4_000, expenseDateJalali = "1405/01/02"))
+        val repairPayments = listOf(RepairPayment(id = 2, repairOrderId = 8, amountToman = 6_000, paymentDateJalali = "1405/01/03"))
+        val repairExpenses = listOf(RepairExpense(id = 3, repairOrderId = 8, title = "زیپ", amountToman = 2_500, expenseDateJalali = "1405/01/04"))
+
+        assertEquals(14_500L, ExpenseCalculator.netCashAfterExpenses(sewingPayments, workshopExpenses, repairPayments, repairExpenses))
+    }
+
+    @Test fun monthlyCashSummaryIncludesRepairCashInTheSameJalaliMonth() {
+        val rows = ExpenseCalculator.monthlyCashSummary(
+            payments = listOf(Payment(id = 1, orderId = 1, amountToman = 10_000, paymentDateJalali = "1405/02/01")),
+            expenses = listOf(Expense(id = 1, title = "برق", amountToman = 1_000, expenseDateJalali = "1405/02/02", expenseType = ExpenseCalculator.VARIABLE)),
+            repairPayments = listOf(RepairPayment(id = 2, repairOrderId = 3, amountToman = 5_000, paymentDateJalali = "1405/02/03")),
+            repairExpenses = listOf(RepairExpense(id = 4, repairOrderId = 3, title = "زیپ", amountToman = 2_000, expenseDateJalali = "1405/02/04"))
+        ).single()
+
+        assertEquals(10_000L, rows.received)
+        assertEquals(5_000L, rows.repairReceived)
+        assertEquals(2_000L, rows.repairExpenses)
+        assertEquals(12_000L, rows.netCash)
+    }
+
+    @Test fun cashTotalsSaturateInsteadOfWrappingOnLongOverflow() {
+        val payments = listOf(
+            Payment(id = 1, orderId = 1, amountToman = Long.MAX_VALUE, paymentDateJalali = "1405/01/01"),
+            Payment(id = 2, orderId = 1, amountToman = 1, paymentDateJalali = "1405/01/02")
+        )
+        assertEquals(Long.MAX_VALUE, ExpenseCalculator.netCashAfterExpenses(payments, emptyList()))
+    }
+
 }
