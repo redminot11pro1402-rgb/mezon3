@@ -16,7 +16,7 @@ import java.util.zip.ZipOutputStream
 object BackupManager {
     private const val DATABASE_NAME = "mostafavi_sewing.db"
     private const val MIN_SUPPORTED_SCHEMA_VERSION = 2
-    private const val CURRENT_SCHEMA_VERSION = 15
+    private const val CURRENT_SCHEMA_VERSION = 18
     private const val MAX_BACKUP_BYTES = 250L * 1024L * 1024L
     private val SQLITE_HEADER = "SQLite format 3\u0000".toByteArray(Charsets.US_ASCII)
     private val requiredColumns = mapOf(
@@ -49,21 +49,28 @@ object BackupManager {
                     FileInputStream(source).use { it.copyTo(zip) }
                     zip.closeEntry()
 
-                    val photos = mutableListOf<Triple<String, String, String>>()
+                    val photos = mutableListOf<Pair<String, String>>()
                     db.openHelper.readableDatabase.query(
                         "SELECT id, beforePhotoUri, afterPhotoUri FROM garment_corrections ORDER BY id"
                     ).use { cursor ->
                         while (cursor.moveToNext()) {
                             val id = cursor.getLong(0)
-                            for ((column, suffix) in listOf(1 to "before", 2 to "after")) {
-                                if (!cursor.isNull(column)) photos += Triple("${id}_$suffix", cursor.getString(column), suffix)
-                            }
+                            if (!cursor.isNull(1)) photos += "${id}_before" to cursor.getString(1)
+                            if (!cursor.isNull(2)) photos += "${id}_after" to cursor.getString(2)
                         }
                     }
-                    photos.forEach { (entryName, uriText, _) ->
+                    // Garment photos were introduced in schema 18; preserve them alongside fitting evidence.
+                    db.openHelper.readableDatabase.query(
+                        "SELECT id, photoUri FROM garments WHERE photoUri IS NOT NULL ORDER BY id"
+                    ).use { cursor ->
+                        while (cursor.moveToNext()) {
+                            photos += garmentPhotoBackupKey(cursor.getLong(0)) to cursor.getString(1)
+                        }
+                    }
+                    photos.forEach { (entryName, uriText) ->
                         val photoUri = Uri.parse(uriText)
                         val input = context.contentResolver.openInputStream(photoUri)
-                            ?: throw IllegalStateException("یکی از عکس‌های اصلاحات قابل خواندن نیست؛ عکس را دوباره انتخاب کن و پشتیبان بگیر.")
+                            ?: throw IllegalStateException("یکی از عکس‌های لباس یا اصلاحات قابل خواندن نیست؛ عکس را دوباره انتخاب کن و پشتیبان بگیر.")
                         zip.putNextEntry(ZipEntry("photos/$entryName.img"))
                         input.use { it.copyTo(zip) }
                         zip.closeEntry()
@@ -114,7 +121,7 @@ object BackupManager {
                                     }
                                     entry.name.startsWith("photos/") && entry.name.endsWith(".img") -> {
                                         val key = entry.name.removePrefix("photos/").removeSuffix(".img")
-                                        require(key.matches(Regex("[0-9]+_(before|after)"))) { "نام یکی از عکس‌های پشتیبان نامعتبر است." }
+                                        require(parseBackupPhotoReference(key) != null) { "نام یکی از عکس‌های پشتیبان نامعتبر است." }
                                         photoFolder.mkdirs()
                                         val photoFile = File(photoFolder, "$key.img")
                                         FileOutputStream(photoFile).use { out ->
@@ -149,9 +156,11 @@ object BackupManager {
                         val rawDb = SQLiteDatabase.openDatabase(target.absolutePath, null, SQLiteDatabase.OPEN_READWRITE)
                         try {
                             restoredPhotos.forEach { (key, photo) ->
-                                val parts = key.split('_')
-                                val column = if (parts[1] == "before") "beforePhotoUri" else "afterPhotoUri"
-                                rawDb.execSQL("UPDATE garment_corrections SET $column = ? WHERE id = ?", arrayOf(Uri.fromFile(photo).toString(), parts[0].toLong()))
+                                val targetRef = requireNotNull(parseBackupPhotoReference(key))
+                                rawDb.execSQL(
+                                    "UPDATE ${targetRef.table} SET ${targetRef.column} = ? WHERE id = ?",
+                                    arrayOf(Uri.fromFile(photo).toString(), targetRef.id)
+                                )
                             }
                         } finally { rawDb.close() }
                     }
@@ -302,6 +311,36 @@ object BackupManager {
                 }
                 if (checkDb.version >= 13) require("garmentId" in snapshotColumns) {
                     "ستون ارتباط اندازه با لباس در فایل پشتیبان پیدا نشد."
+                }
+            }
+            if (checkDb.version >= 16) {
+                val garmentColumns = mutableSetOf<String>()
+                checkDb.rawQuery("PRAGMA table_info(`garments`)", null).use { cursor ->
+                    val nameIndex = cursor.getColumnIndexOrThrow("name")
+                    while (cursor.moveToNext()) garmentColumns += cursor.getString(nameIndex)
+                }
+                require(garmentColumns.containsAll(setOf("firstFittingDateJalali", "secondFittingDateJalali"))) {
+                    "ستون‌های تاریخ پرو لباس در فایل پشتیبان کامل نیست."
+                }
+            }
+            if (checkDb.version >= 17) {
+                val templateColumns = mutableSetOf<String>()
+                checkDb.rawQuery("PRAGMA table_info(`measurement_templates`)", null).use { cursor ->
+                    val nameIndex = cursor.getColumnIndexOrThrow("name")
+                    while (cursor.moveToNext()) templateColumns += cursor.getString(nameIndex)
+                }
+                require(templateColumns.containsAll(setOf("id", "garmentType", "measurementName", "unit", "sortOrder", "createdAt"))) {
+                    "ساختار الگوهای اندازه‌گیری در فایل پشتیبان کامل نیست."
+                }
+            }
+            if (checkDb.version >= 18) {
+                val garmentColumns = mutableSetOf<String>()
+                checkDb.rawQuery("PRAGMA table_info(`garments`)", null).use { cursor ->
+                    val nameIndex = cursor.getColumnIndexOrThrow("name")
+                    while (cursor.moveToNext()) garmentColumns += cursor.getString(nameIndex)
+                }
+                require("photoUri" in garmentColumns) {
+                    "ستون عکس لباس در فایل پشتیبان پیدا نشد."
                 }
             }
             if (checkDb.version >= 14) {
