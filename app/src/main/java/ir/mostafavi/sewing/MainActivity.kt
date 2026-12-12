@@ -2516,7 +2516,7 @@ private fun ReportsScreen(
     val totalWage = orders.sumOf { it.wageToman }
     val totalPaid = payments.sumOf { it.amountToman }
     val balance = totalWage - totalPaid
-    val totalExpenses = ExpenseCalculator.total(expenses)
+    val workshopExpenses = ExpenseCalculator.total(expenses)
     val repairWages = repairs.fold(0L) { total, repair ->
         if (Long.MAX_VALUE - total < repair.priceToman.coerceAtLeast(0L)) Long.MAX_VALUE else total + repair.priceToman.coerceAtLeast(0L)
     }
@@ -2524,17 +2524,18 @@ private fun ReportsScreen(
         if (Long.MAX_VALUE - total < payment.amountToman.coerceAtLeast(0L)) Long.MAX_VALUE else total + payment.amountToman.coerceAtLeast(0L)
     }
     val allReceived = if (Long.MAX_VALUE - totalPaid < repairReceived) Long.MAX_VALUE else totalPaid + repairReceived
-    val sewingNetCash = ExpenseCalculator.netCashAfterExpenses(payments, expenses)
-    val cashAfterExpenses = when {
-        repairReceived > 0L && sewingNetCash > Long.MAX_VALUE - repairReceived -> Long.MAX_VALUE
-        repairReceived > 0L && sewingNetCash < Long.MIN_VALUE + repairReceived -> Long.MIN_VALUE
-        else -> sewingNetCash + repairReceived
+    val repairDirectExpenses = repairExpenses.fold(0L) { total, expense ->
+        val amount = expense.amountToman.coerceAtLeast(0L)
+        if (Long.MAX_VALUE - total < amount) Long.MAX_VALUE else total + amount
     }
+    val totalExpenses = if (Long.MAX_VALUE - workshopExpenses < repairDirectExpenses) Long.MAX_VALUE
+        else workshopExpenses + repairDirectExpenses
+    val cashAfterExpenses = ExpenseCalculator.netCashAfterExpenses(payments, expenses, repairPayments, repairExpenses)
     val monthlyExpenses = ExpenseCalculator.byMonth(expenses).toList().sortedByDescending { it.first }
     val expenseCategories = ExpenseCalculator.byCategory(expenses).toList().sortedByDescending { it.second }
     val fixedExpenses = ExpenseCalculator.totalByType(expenses, ExpenseCalculator.FIXED)
     val variableExpenses = ExpenseCalculator.totalByType(expenses, ExpenseCalculator.VARIABLE)
-    val monthlyCashSummary = ExpenseCalculator.monthlyCashSummary(payments, expenses)
+    val monthlyCashSummary = ExpenseCalculator.monthlyCashSummary(payments, expenses, repairPayments, repairExpenses)
     val ready = garments.count { it.stage == GarmentWorkflowStages.READY_FOR_DELIVERY }
     val delivered = garments.count { GarmentWorkflowStages.isDelivered(it.stage) }
     val active = garments.size - ready - delivered
@@ -2643,7 +2644,9 @@ private fun ReportsScreen(
         ReportLine("مانده تعمیرات", (repairWages - repairReceived).coerceAtLeast(0L))
         ReportLine("مجموع دریافتی دوخت و تعمیرات", allReceived, emphasize = true)
         ReportLine("مانده حساب سفارش‌های دوخت", balance, emphasize = true)
-        ReportLine("مجموع هزینه‌های ثبت‌شده", totalExpenses)
+        ReportLine("هزینه‌های کارگاه", workshopExpenses)
+        ReportLine("هزینه مستقیم تعمیرات", repairDirectExpenses)
+        ReportLine("مجموع همه هزینه‌ها", totalExpenses, emphasize = true)
         ReportLine("هزینه‌های ثابت", fixedExpenses)
         ReportLine("هزینه‌های متغیر", variableExpenses)
         ReportLine("دریافتی منهای هزینه‌ها (خالص نقدی کل دوره)", cashAfterExpenses, emphasize = true)
@@ -2670,9 +2673,11 @@ private fun ReportsScreen(
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(summary.month, style = MaterialTheme.typography.titleSmall)
-                    ReportLine("دریافتی", summary.received)
-                    ReportLine("هزینه ثابت", summary.fixedExpenses)
-                    ReportLine("هزینه متغیر", summary.variableExpenses)
+                    ReportLine("دریافتی دوخت", summary.received)
+                    ReportLine("دریافتی تعمیرات", summary.repairReceived)
+                    ReportLine("هزینه ثابت کارگاه", summary.fixedExpenses)
+                    ReportLine("هزینه متغیر کارگاه", summary.variableExpenses)
+                    ReportLine("هزینه مستقیم تعمیرات", summary.repairExpenses)
                     ReportLine("خالص جریان نقدی", summary.netCash, emphasize = true)
                 }
             }
